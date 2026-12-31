@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --sfondo: #f4f6fa; --carta: #ffffff; --testo: #1b2233; --tenue: #667085; --linea: #e3e7ef;
+    --blu: #1f3864; --blu2: #2f5597; --verde: #2e7d32; --arancio: #c55a11; --rosso: #c62828;
+    --chip: #eef2f9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --sfondo: #0f131b; --carta: #182030; --testo: #e8ecf4; --tenue: #9aa4b6; --linea: #283247;
+      --blu: #8fb0ff; --blu2: #a9c1ff; --verde: #7bd389; --arancio: #ffad66; --rosso: #ff8a80; --chip: #222c40; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--sfondo); color: var(--testo); -webkit-text-size-adjust: 100%; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 14px; }
+  h1 { font-size: 22px; margin: 0; color: var(--blu); letter-spacing: .2px; }
+  .agg { font-size: 13px; color: var(--tenue); }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  section { background: var(--carta); border: 1px solid var(--linea); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 14px; cursor: pointer;
+    background: var(--chip); color: var(--testo); }
+  button.primario { background: var(--blu2); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.primario { color: #0f131b; } }
+  button.grande { width: 100%; padding: 16px; font-size: 18px; border-radius: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .riga { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .piccolo { font-size: 13px; color: var(--tenue); }
+  .chip { display: inline-block; font-size: 12.5px; padding: 2px 9px; border-radius: 99px; background: var(--chip); white-space: nowrap; }
+  .verde { color: var(--verde); } .arancio { color: var(--arancio); } .rosso { color: var(--rosso); } .blu { color: var(--blu2); }
+  .avviso { padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; font-weight: 500; }
+  .avviso.ok { background: #e6f4ea; color: #1e5f2a; } .avviso.ko { background: #fdecea; color: #8c1d18; }
+  @media (prefers-color-scheme: dark) { .avviso.ok { background: #183524; color: #b6e8c0; } .avviso.ko { background: #3d1c1c; color: #ffc9c4; } }
+  .numeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .numero { background: var(--chip); border-radius: 12px; padding: 10px; text-align: center; }
+  .numero b { display: block; font-size: 24px; }
+  .numero span { font-size: 12.5px; color: var(--tenue); }
+  .barra { height: 8px; background: var(--chip); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+  .barra div { height: 100%; background: var(--verde); }
+  .voce { border-top: 1px solid var(--linea); padding: 12px 0; }
+  .voce:first-of-type { border-top: 0; padding-top: 2px; }
+  .titolo { font-weight: 600; }
+  textarea { width: 100%; min-height: 84px; font: inherit; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--linea); background: var(--sfondo); color: var(--testo); margin: 8px 0; }
+  select, input[type=date] { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--linea);
+    background: var(--sfondo); color: var(--testo); }
+  a { color: var(--blu2); text-decoration: none; font-weight: 500; }
+  .vuoto { color: var(--tenue); font-style: italic; }
+  .collegamenti a { display: inline-block; margin: 4px 14px 4px 0; }
+  details summary { cursor: pointer; color: var(--blu2); font-weight: 500; margin-top: 6px; }
+  .velo { opacity: .55; }
+  .cal-testa { justify-content: space-between; margin-bottom: 6px; }
+  .cal-titolo { flex: 1; text-align: center; }
+  .cal-voce { display: grid; grid-template-columns: 92px 1fr; gap: 2px 10px; padding: 5px 0; }
+  .cal-ora { font-size: 13.5px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+  .cal-voce.libero .cal-nome { color: var(--tenue); font-style: italic; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Academic OS</h1><div class="agg" id="agg">Caricamento…</div></div>
+    <button id="aggiorna" title="Aggiorna">Aggiorna</button>
+  </header>
+  <div id="avviso"></div>
+  <div id="contenuto"></div>
+</main>
+<script>
+var D = null, occupato = false, timer = null;
+var GIORNI = 86400000;
+
+/* ---------- piccoli aiuti: si scrive solo testo, mai HTML ---------- */
+function el(tag, classe, testo) {
+  var e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (testo !== undefined && testo !== null) e.textContent = String(testo);
+  return e;
+}
+function aggiungi(padre) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) padre.appendChild(arguments[i]); return padre; }
+function link(testo, url) { var a = el('a', '', testo); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a; }
+function chip(testo, colore) { return el('span', 'chip ' + (colore || ''), testo); }
+function quando(iso) {
+  if (!iso) return '';
+  var d = new Date(iso); if (isNaN(d)) return iso;
+  return d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+function giorno(data) {
+  if (!data) return 'senza data';
+  var d = new Date(data + 'T12:00:00'); if (isNaN(d)) return data;
+  return d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+function oggi() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }); }
+function giorniA(data) { return Math.round((new Date(data + 'T12:00:00') - new Date(oggi() + 'T12:00:00')) / GIORNI); }
+function lezioneNome(l) { return l ? (l.materia + ' — Lezione ' + l.numero) : ''; }
+
+var ESECUZIONE = {
+  richiesta: ['In partenza (entro 5 minuti)', 'blu'], avviata: ['Avviata', 'blu'], in_corso: ['In corso', 'blu'],
+  conclusa: ['Conclusa', 'verde'], errore: ['Errore', 'rosso'], interrotta: ['Interrotta: riprenderà al prossimo avvio', 'arancio'],
+  ignorata: ['Ignorata', '']
+};
+var DISPENSA = {
+  pubblicata: ['Pronta', 'verde'], 'da elaborare': ['In coda', 'blu'], 'attesa autorizzazione': ['Aspetta il tuo sì', 'arancio'],
+  'da aggiornare': ['Da aggiornare', 'blu'], errore: ['Errore', 'rosso']
+};
+
+/* ---------- comunicazione con il Registro ---------- */
+var ATTESE = [2000, 5000, 10000, 20000];   // pause tra i tentativi di sola lettura
+function chiama(funzione, args, bottone, tentativo) {
+  tentativo = tentativo || 0;
+  if (occupato && !tentativo) return;
+  occupato = true;
+  if (bottone) { bottone.disabled = true; bottone.dataset.testo = bottone.textContent; bottone.textContent = 'Attendi…'; }
+  var lettura = funzione === 'datiDashboard';   // solo la lettura si ripete da sola: un'azione mai due volte
+  var r = google.script.run
+    .withSuccessHandler(function (d) { occupato = false; mostra(d); })
+    .withFailureHandler(function (e) {
+      occupato = false;
+      if (lettura && tentativo < ATTESE.length) {
+        // Tipico dell'iPhone appena riaperta la pagina: la rete non e ancora pronta. Riprovo senza allarmare.
+        setTimeout(function () { chiama(funzione, args, bottone, tentativo + 1); }, ATTESE[tentativo]);
+        return;
+      }
+      if (bottone) { bottone.disabled = false; bottone.textContent = bottone.dataset.testo; }
+      document.getElementById('contenuto').className = 'velo';
+      if (lettura) {
+        avviso('Connessione assente: i dati qui sotto possono essere vecchi. Riprovo da solo tra poco.', false);
+        clearTimeout(timer); timer = setTimeout(function () { carica(true); }, 30000);
+      } else {
+        avviso('La connessione è caduta: non so se l\'azione è andata a buon fine. Controllo io i dati adesso: non premere di nuovo.', false);
+        setTimeout(function () { carica(true); }, 4000);
+      }
+    });
+  r[funzione].apply(r, args || []);
+}
+function carica(automatico) {
+  // Non cancello mai una risposta che stai scrivendo.
+  if (automatico && [].some.call(document.querySelectorAll('textarea'), function (t) { return t.value.trim() || t === document.activeElement; })) {
+    clearTimeout(timer); timer = setTimeout(function () { carica(true); }, 60000); return;
+  }
+  chiama('datiDashboard');
+}
+function avviso(testo, ok) {
+  var a = document.getElementById('avviso'); a.textContent = '';
+  if (testo) aggiungi(a, el('div', 'avviso ' + (ok ? 'ok' : 'ko'), testo));
+}
+document.getElementById('aggiorna').onclick = function () { avviso(''); carica(); };
+document.addEventListener('visibilitychange', function () { if (!document.hidden) carica(true); });
+
+/* ---------- disegno ---------- */
+function mostra(d) {
+  D = d;
+  document.getElementById('contenuto').className = '';
+  document.getElementById('agg').textContent = 'Aggiornato ' + quando(d.ora);
+  avviso(d.messaggio || '', true);
+  var c = document.getElementById('contenuto'); c.textContent = '';
+  var lezioni = {}; d.lezioni.forEach(function (l) { lezioni[l.lezione_id] = l; });
+  aggiungi(c, sezElaborazione(d), sezDaFare(d, lezioni), sezMateriali(d), sezCalendario(d, lezioni), sezAvanzamento(d), sezMaterie(d),
+    sezLezioni(d), sezDispense(d, lezioni), sezStorico(d), sezDecisioni(d, lezioni), sezCollegamenti(d));
+  clearTimeout(timer);
+  var attiva = d.esecuzioni.some(function (e) { return ['richiesta', 'avviata', 'in_corso'].indexOf(e.stato) >= 0; });
+  timer = setTimeout(function () { carica(true); }, attiva ? 60000 : 300000);
+}
+
+function sezElaborazione(d) {
+  var s = aggiungi(el('section'), el('h2', '', 'Elaborazione'));
+  var u = d.esecuzioni[0];
+  var attiva = u && ['richiesta', 'avviata', 'in_corso'].indexOf(u.stato) >= 0;
+  if (u) {
+    var st = ESECUZIONE[u.stato] || [u.stato, ''];
+    aggiungi(s, aggiungi(el('div', 'riga'), chip(st[0], st[1]), el('span', 'piccolo', quando(u.conclusa || u.battito || u.avviata || u.richiesta))));
+    if (u.messaggio) aggiungi(s, el('p', '', u.messaggio));
+    if (attiva && u.battito) aggiungi(s, el('p', 'piccolo', 'Ultimo segnale: ' + quando(u.battito)));
+  } else {
+    aggiungi(s, el('p', 'vuoto', 'Nessuna elaborazione ancora.'));
+  }
+  var b = el('button', 'primario grande', attiva ? 'Elaborazione in corso…' : 'Elabora archivio');
+  b.disabled = !!attiva;
+  b.onclick = function () { chiama('premiElabora', [], b); };
+  aggiungi(s, b, el('p', 'piccolo', attiva
+    ? 'La pagina si aggiorna da sola ogni minuto. Puoi chiuderla.'
+    : 'Smista i file nuovi e prepara fino a ' + (d.massimo || 4) + ' dispense. Parte entro 5 minuti.'));
+  return s;
+}
+
+function sezDaFare(d, lezioni) {
+  var s = aggiungi(el('section'), el('h2', '', 'Da fare'));
+  var n = 0;
+  // 1. Domande del sistema
+  d.richieste.forEach(function (r) {
+    if (r.tipo === 'autorizzazione') return;
+    n++;
+    var v = aggiungi(el('div', 'voce'), el('div', 'titolo', 'Domanda del sistema'), el('p', '', r.testo));
+    if (r.stato === 'risposta') {
+      aggiungi(v, el('p', 'piccolo verde', 'Hai risposto: «' + r.risposta + '». Verrà usata alla prossima elaborazione.'));
+    } else {
+      var t = el('textarea'); t.placeholder = 'Scrivi qui la risposta';
+      var b = el('button', 'primario', 'Invia risposta');
+      b.onclick = function () { chiama('rispondi', [r.id, t.value], b); };
+      aggiungi(v, t, b);
+    }
+    s.appendChild(v);
+  });
+  // 2. Autorizzazioni: una sola fonte
+  d.lezioni.forEach(function (l) {
+    if (l.stato_dispensa !== 'attesa autorizzazione') return;
+    var dec = d.decisioni.filter(function (x) { return x.lezione_id === l.lezione_id; })[0];
+    if (dec && dec.decisione !== 'revocata') return;
+    n++;
+    var v = aggiungi(el('div', 'voce'), el('div', 'titolo', lezioneNome(l) + ' (' + giorno(l.data) + ')'),
+      el('p', '', 'C\'è una sola fonte. Vuoi la dispensa lo stesso, o aspetti altro materiale?'));
+    (d.fonti[l.lezione_id] || []).forEach(function (f) { aggiungi(v, aggiungi(el('div', 'piccolo'), link(f.nome, f.url))); });
+    var si = el('button', 'primario', 'Sì, falla');
+    var no = el('button', '', 'Non ora');
+    si.onclick = function () { chiama('decidi', [l.lezione_id, 'autorizzata'], si); };
+    no.onclick = function () { chiama('decidi', [l.lezione_id, 'negata'], no); };
+    aggiungi(v, aggiungi(el('div', 'riga'), si, no));
+    s.appendChild(v);
+  });
+  // 3. Errori
+  d.lezioni.forEach(function (l) {
+    if (l.stato_dispensa !== 'errore' && !l.errore) return;
+    n++;
+    aggiungi(s, aggiungi(el('div', 'voce'), el('div', 'titolo rosso', 'Problema: ' + lezioneNome(l)),
+      el('p', '', l.errore || 'La dispensa non è riuscita. Controlla il resoconto.')));
+  });
+  // 4. Lezioni passate senza materiali
+  var senza = d.lezioni.filter(function (l) { return l.stato_lezione === 'da verificare'; });
+  if (senza.length) {
+    n++;
+    var v = aggiungi(el('div', 'voce'), el('div', 'titolo', 'Mancano i materiali di ' + senza.length + (senza.length === 1 ? ' lezione' : ' lezioni')));
+    senza.forEach(function (l) { aggiungi(v, el('div', 'piccolo', lezioneNome(l) + ' — ' + giorno(l.data))); });
+    aggiungi(v, el('p', 'piccolo', 'Caricali in «00 - Da organizzare» e premi Elabora archivio.'));
+    s.appendChild(v);
+  }
+  // 5. File da chiarire / in attesa
+  if (d.daChiarire) {
+    n++;
+    var v2 = aggiungi(el('div', 'voce'), el('div', 'titolo', d.daChiarire + (d.daChiarire === 1 ? ' file da chiarire' : ' file da chiarire')),
+      el('p', 'piccolo', 'Il sistema ti ha fatto una domanda su questi file: rispondi e verranno sistemati alla prossima elaborazione.'));
+    if (d.collegamenti.daChiarire) aggiungi(v2, link('Apri la cartella', d.collegamenti.daChiarire));
+    s.appendChild(v2);
+  }
+  if (d.daOrganizzare) {
+    n++;
+    aggiungi(s, aggiungi(el('div', 'voce'), el('div', 'titolo', d.daOrganizzare + ' file in attesa di essere smistati'),
+      el('p', 'piccolo', 'Premi Elabora archivio quando hai caricato tutto.')));
+  }
+  // 6. Materie senza data d'esame
+  var senzaEsame = d.materie.filter(function (m) { return !m.data_esame; });
+  if (senzaEsame.length) {
+    n++;
+    aggiungi(s, aggiungi(el('div', 'voce'), el('div', 'titolo', 'Data d\'esame mancante'),
+      el('p', 'piccolo', senzaEsame.map(function (m) { return m.materia; }).join(', ') + '. Inseriscila in «Materie»: serve a decidere le priorità.')));
+  }
+  if (!n) aggiungi(s, el('p', 'verde', 'Niente da fare: tutto in ordine.'));
+  return s;
+}
+
+function sezMateriali(d) {
+  var m = d.materiali || [];
+  if (!m.length) return el('span');
+  var s = aggiungi(el('section'), el('h2', '', 'Materiali'));
+  aggiungi(s, el('p', 'piccolo', 'Quelli attivi vengono usati alla prossima elaborazione. Metti da parte quelli di un\'altra lezione: restano dove sono.'));
+  m.forEach(function (x) {
+    var v = aggiungi(el('div', 'voce'), el('div', 'titolo', x.nome));
+    var info = aggiungi(el('div', 'riga'), el('span', 'piccolo', x.dove));
+    if (x.escluso) aggiungi(info, chip('Da parte', 'arancio'));
+    var b = el('button', x.escluso ? 'primario' : '', x.escluso ? 'Usa di nuovo' : 'Metti da parte');
+    b.onclick = function () { chiama('usaMateriale', [x.id, !!x.escluso], b); };
+    aggiungi(v, info, aggiungi(el('div', 'riga'), b));
+    s.appendChild(v);
+  });
+  return s;
+}
+
+function sezAvanzamento(d) {
+  var s = aggiungi(el('section'), el('h2', '', 'Avanzamento'));
+  var passate = d.lezioni.filter(function (l) { return l.data && l.data <= oggi(); });
+  var pronte = passate.filter(function (l) { return l.stato_dispensa === 'pubblicata'; }).length;
+  var coda = d.lezioni.filter(function (l) { return ['da elaborare', 'da aggiornare'].indexOf(l.stato_dispensa) >= 0; }).length;
+  var attesa = d.lezioni.filter(function (l) { return l.stato_dispensa === 'attesa autorizzazione'; }).length;
+  function num(v, t) { return aggiungi(el('div', 'numero'), el('b', '', v), el('span', '', t)); }
+  aggiungi(s, aggiungi(el('div', 'numeri'), num(pronte + '/' + passate.length, 'dispense pronte'), num(coda, 'in coda'), num(attesa, 'aspettano il tuo sì')));
+  var b = el('div', 'barra'), p = el('div');
+  p.style.width = (passate.length ? Math.round(pronte * 100 / passate.length) : 0) + '%';
+  aggiungi(s, aggiungi(b, p));
+  return s;
+}
+
+function sezMaterie(d) {
+  var s = aggiungi(el('section'), el('h2', '', 'Materie'));
+  if (!d.materie.length) return aggiungi(s, el('p', 'vuoto', 'Nessuna materia ancora.'));
+  var ordinate = d.materie.slice().sort(function (a, b) {
+    return (a.data_esame || '9999') < (b.data_esame || '9999') ? -1 : (a.data_esame || '9999') > (b.data_esame || '9999') ? 1 : a.materia.localeCompare(b.materia);
+  });
+  ordinate.forEach(function (m) {
+    var mie = d.lezioni.filter(function (l) { return l.materia === m.materia; });
+    var pronte = mie.filter(function (l) { return l.stato_dispensa === 'pubblicata'; }).length;
+    var v = aggiungi(el('div', 'voce'), el('div', 'titolo', m.materia));
+    var info = pronte + (pronte === 1 ? ' dispensa pronta' : ' dispense pronte') + ' su ' + mie.length + (mie.length === 1 ? ' lezione' : ' lezioni');
+    if (m.data_esame) {
+      var g = giorniA(m.data_esame);
+      info += ' · esame ' + giorno(m.data_esame) + (g >= 0 ? ' (tra ' + g + (g === 1 ? ' giorno)' : ' giorni)') : ' (passato)');
+    }
+    aggiungi(v, el('div', 'piccolo', info));
+    var data = el('input'); data.type = 'date'; data.value = m.data_esame || '';
+    var salva = el('button', '', 'Salva data');
+    salva.onclick = function () { chiama('impostaEsame', [m.materia, data.value], salva); };
+    var r = aggiungi(el('div', 'riga'), el('span', 'piccolo', 'Esame:'), data, salva);
+    if (d.collegamenti.materie[m.materia]) aggiungi(r, link('Apri cartella', d.collegamenti.materie[m.materia]));
+    aggiungi(v, r);
+    s.appendChild(v);
+  });
+  return s;
+}
+
+function filtroMateria(d, alCambio) {
+  var sel = el('select');
+  aggiungi(sel, el('option', '', 'Tutte le materie'));
+  sel.options[0].value = '';
+  d.materie.forEach(function (m) { var o = el('option', '', m.materia); o.value = m.materia; sel.appendChild(o); });
+  sel.onchange = alCambio;
+  return sel;
+}
+
+var calSettimana = null;   // lunedì della settimana mostrata: resta quello scelto quando la pagina si aggiorna
+function piuGiorni(data, n) {
+  var x = new Date(data + 'T12:00:00'); x.setDate(x.getDate() + n);
+  return x.toLocaleDateString('sv-SE');
+}
+function lunedi(data) {
+  var x = new Date(data + 'T12:00:00');
+  return piuGiorni(data, -((x.getDay() + 6) % 7));
+}
+function intervallo(lun) {
+  var f = { day: 'numeric', month: 'short' };
+  return new Date(lun + 'T12:00:00').toLocaleDateString('it-IT', f) + ' – ' + new Date(piuGiorni(lun, 6) + 'T12:00:00').toLocaleDateString('it-IT', f);
+}
+function voceCalendario(r, lezioni, ultima) {
+  var l = r.lezione_id ? lezioni[r.lezione_id] : null;
+  var ore = r.inizio ? (r.inizio + (r.fine ? '–' + r.fine : '')) : 'Tutto il giorno';
+  var dett = [r.docente, r.aula].filter(Boolean).join(' · ');
+  var testa = aggiungi(el('div', 'riga'), el('span', 'cal-nome' + (r.tipo === 'lezione' ? ' titolo' : ''), r.titolo));
+  var st = l && !(l.data > oggi()) ? DISPENSA[l.stato_dispensa] : null;
+  if (st) testa.appendChild(chip(st[0], st[1]));
+  var corpo = aggiungi(el('div'), testa, dett ? el('div', 'piccolo', dett) : null);
+  var u = l ? ultima[r.lezione_id] : null;
+  if (u && u.url) corpo.appendChild(link('Apri la dispensa', u.url));
+  return aggiungi(el('div', 'cal-voce' + (r.tipo === 'libero' ? ' libero' : '')), el('div', 'cal-ora', ore), corpo);
+}
+function sezCalendario(d, lezioni) {
+  var s = aggiungi(el('section'), el('h2', '', 'Calendario'));
+  var voci = (d.calendario || []).filter(function (r) { return r.data; });
+  if (!voci.length) return aggiungi(s, el('p', 'vuoto', 'Ancora vuoto: carica il programma della settimana (va bene anche una foto) in «03 - Programmi settimanali» e premi «Elabora archivio».'));
+  var questa = lunedi(oggi());
+  var set = {}; voci.forEach(function (r) { set[lunedi(r.data)] = 1; }); set[questa] = 1;
+  var settimane = Object.keys(set).sort();
+  if (!calSettimana || settimane.indexOf(calSettimana) < 0) calSettimana = questa;
+  var ultima = {}; d.dispense.forEach(function (x) { ultima[x.lezione_id] = x; });
+  var prec = el('button', '', '‹ Prima'), succ = el('button', '', 'Dopo ›'), ora = el('button', '', 'Oggi');
+  var tit = el('b', 'cal-titolo'), corpo = el('div');
+  prec.onclick = function () { calSettimana = settimane[settimane.indexOf(calSettimana) - 1]; disegna(); };
+  succ.onclick = function () { calSettimana = settimane[settimane.indexOf(calSettimana) + 1]; disegna(); };
+  ora.onclick = function () { calSettimana = questa; disegna(); };
+  aggiungi(s, aggiungi(el('div', 'riga cal-testa'), prec, tit, succ), aggiungi(el('div', 'riga'), ora), corpo);
+  function disegna() {
+    var i = settimane.indexOf(calSettimana);
+    prec.disabled = i <= 0; succ.disabled = i >= settimane.length - 1;
+    tit.textContent = intervallo(calSettimana) + (calSettimana === questa ? ' (questa settimana)' : '');
+    corpo.textContent = '';
+    var perGiorno = {};
+    voci.forEach(function (r) { if (lunedi(r.data) === calSettimana) (perGiorno[r.data] = perGiorno[r.data] || []).push(r); });
+    if (!Object.keys(perGiorno).length) return aggiungi(corpo, el('p', 'vuoto', 'Il programma di questa settimana non è ancora stato caricato.'));
+    for (var k = 0; k < 7; k++) {
+      var g = piuGiorni(calSettimana, k);
+      if (k === 6 && !perGiorno[g]) continue;   // la domenica compare solo se ha impegni
+      var righe = (perGiorno[g] || []).sort(function (a, b) { return (a.inizio || '') < (b.inizio || '') ? -1 : 1; });
+      var box = aggiungi(el('div', 'voce'), aggiungi(el('div', 'riga'), el('span', 'titolo', giorno(g)), g === oggi() ? chip('oggi', 'blu') : null));
+      if (!righe.length) box.appendChild(el('div', 'piccolo', 'Nessun impegno nel programma'));
+      righe.forEach(function (r) { box.appendChild(voceCalendario(r, lezioni, ultima)); });
+      corpo.appendChild(box);
+    }
+  }
+  disegna();
+  return s;
+}
+
+function sezLezioni(d) {
+  var s = aggiungi(el('section'), el('h2', '', 'Elenco delle lezioni'));
+  if (!d.lezioni.length) return aggiungi(s, el('p', 'vuoto', 'Nessuna lezione ancora: arriveranno con il programma settimanale.'));
+  var elenco = el('div');
+  var sel = filtroMateria(d, disegna);
+  var tutte = el('button', '', 'Mostra anche le vecchie');
+  var vecchie = false;
+  tutte.onclick = function () { vecchie = !vecchie; tutte.textContent = vecchie ? 'Solo da 7 giorni fa' : 'Mostra anche le vecchie'; disegna(); };
+  aggiungi(s, aggiungi(el('div', 'riga'), sel, tutte), elenco);
+  function disegna() {
+    elenco.textContent = '';
+    var lista = d.lezioni.filter(function (l) {
+      return (!sel.value || l.materia === sel.value) && (vecchie || !l.data || giorniA(l.data) >= -7);
+    }).sort(function (a, b) { return (a.data + a.ora) < (b.data + b.ora) ? -1 : 1; });
+    if (!lista.length) return aggiungi(elenco, el('p', 'vuoto', 'Nessuna lezione in questo periodo.'));
+    lista.forEach(function (l) {
+      var futura = l.data && l.data > oggi();
+      var st = futura ? ['Futura', ''] : (DISPENSA[l.stato_dispensa] || (l.stato_lezione === 'da verificare' ? ['Mancano i materiali', 'arancio'] : [l.stato_dispensa || 'Da fare', '']));
+      aggiungi(elenco, aggiungi(el('div', 'voce'),
+        aggiungi(el('div', 'riga'), el('span', 'titolo', giorno(l.data) + (l.ora ? ' · ' + l.ora : '')), chip(st[0], st[1])),
+        el('div', '', lezioneNome(l)), l.argomento ? el('div', 'piccolo', l.argomento) : null));
+    });
+  }
+  disegna();
+  return s;
+}
+
+function sezDispense(d, lezioni) {
+  var s = aggiungi(el('section'), el('h2', '', 'Dispense'));
+  if (!d.dispense.length) return aggiungi(s, el('p', 'vuoto', 'Nessuna dispensa ancora.'));
+  var elenco = el('div');
+  var sel = filtroMateria(d, disegna);
+  var periodo = el('select');
+  var anni = {};
+  d.dispense.forEach(function (x) { if (x.creata) anni[x.creata.slice(0, 4)] = 1; });
+  [['', 'Sempre'], ['7', 'Ultimi 7 giorni'], ['30', 'Ultimi 30 giorni']].concat(Object.keys(anni).sort().reverse().map(function (a) { return ['a' + a, 'Anno ' + a]; }))
+    .forEach(function (p) { var o = el('option', '', p[1]); o.value = p[0]; periodo.appendChild(o); });
+  periodo.onchange = disegna;
+  var storico = el('input'); storico.type = 'checkbox'; storico.onchange = disegna;
+  var et = aggiungi(el('label', 'piccolo'), storico, document.createTextNode(' anche versioni vecchie'));
+  aggiungi(s, aggiungi(el('div', 'riga'), sel, periodo, et), elenco);
+  function disegna() {
+    elenco.textContent = '';
+    var ultima = {};
+    d.dispense.forEach(function (x) { ultima[x.lezione_id] = x; });
+    var lista = d.dispense.filter(function (x) {
+      var l = lezioni[x.lezione_id] || {};
+      if (sel.value && l.materia !== sel.value) return false;
+      if (!storico.checked && ultima[x.lezione_id] !== x) return false;
+      if (periodo.value.charAt(0) === 'a') return x.creata.slice(0, 4) === periodo.value.slice(1);
+      if (periodo.value) return (new Date() - new Date(x.creata)) <= Number(periodo.value) * GIORNI;
+      return true;
+    }).reverse();
+    if (!lista.length) return aggiungi(elenco, el('p', 'vuoto', 'Nessuna dispensa in questo periodo.'));
+    lista.forEach(function (x) {
+      var l = lezioni[x.lezione_id];
+      var v = aggiungi(el('div', 'voce'),
+        aggiungi(el('div', 'riga'), el('span', 'titolo', l ? lezioneNome(l) : x.lezione_id), chip(x.versione), ultima[x.lezione_id] === x ? null : chip('vecchia', 'arancio')),
+        el('div', 'piccolo', 'Creata ' + quando(x.creata) + (l && l.argomento ? ' · ' + l.argomento : '')));
+      if (x.url) aggiungi(v, link('Apri la dispensa', x.url));
+      elenco.appendChild(v);
+    });
+  }
+  disegna();
+  return s;
+}
+
+function sezStorico(d) {
+  var s = aggiungi(el('section'), el('h2', '', 'Ultime elaborazioni'));
+  if (!d.esecuzioni.length) return aggiungi(s, el('p', 'vuoto', 'Nessuna ancora.'));
+  var det = aggiungi(el('details'), el('summary', '', 'Mostra (' + d.esecuzioni.length + ')'));
+  d.esecuzioni.forEach(function (e) {
+    var st = ESECUZIONE[e.stato] || [e.stato, ''];
+    aggiungi(det, aggiungi(el('div', 'voce'),
+      aggiungi(el('div', 'riga'), el('span', 'titolo', quando(e.richiesta)), chip(st[0], st[1])),
+      e.messaggio ? el('div', 'piccolo', e.messaggio) : null));
+  });
+  return aggiungi(s, det);
+}
+
+function sezDecisioni(d, lezioni) {
+  var date = d.decisioni.filter(function (x) { return x.decisione !== 'revocata'; });
+  if (!date.length) return null;
+  var s = aggiungi(el('section'), el('h2', '', 'Decisioni date (una sola fonte)'));
+  date.forEach(function (x) {
+    var b = el('button', '', 'Annulla');
+    b.onclick = function () { chiama('decidi', [x.lezione_id, 'revocata'], b); };
+    aggiungi(s, aggiungi(el('div', 'voce'), aggiungi(el('div', 'riga'),
+      el('span', '', lezioneNome(lezioni[x.lezione_id]) || x.lezione_id),
+      chip(x.decisione === 'autorizzata' ? 'Sì' : 'Non ora', x.decisione === 'autorizzata' ? 'verde' : 'arancio'), b)));
+  });
+  return s;
+}
+
+function sezCollegamenti(d) {
+  var c = d.collegamenti;
+  var s = aggiungi(el('section', 'collegamenti'), el('h2', '', 'Cartelle'));
+  if (c.errore) aggiungi(s, el('p', 'rosso', c.errore));
+  [['Academic OS su Drive', c.radice], ['Da organizzare (carica qui)', c.daOrganizzare], ['Programmi settimanali', c.programmi],
+   ['Resoconti', c.resoconti], ['Registro', c.registro]].forEach(function (x) { if (x[1]) aggiungi(s, link(x[0], x[1])); });
+  return s;
+}
+
+carica();
+</script>
+</body>
+</html>
